@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nine Bells — a card duel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23d8b25a'%3E✦%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #0b1410;
+    color: #f3e9d2;
+    overflow: hidden;
+    user-select: none;
+  }
+  #table {
+    position: relative;
+    width: 100vw; height: 100vh;
+    min-height: 640px;
+    background:
+      radial-gradient(ellipse 90% 62% at 50% 46%, #1e4634 0%, #143325 46%, #0b2018 78%, #06130d 100%);
+  }
+  #table::before {
+    content: ''; position: absolute; inset: 14px;
+    border: 2px solid rgba(216, 178, 90, .45);
+    border-radius: 26px;
+    box-shadow: inset 0 0 0 6px rgba(0,0,0,.25), inset 0 0 90px rgba(0,0,0,.55);
+    pointer-events: none;
+  }
+  #table::after {
+    content: '✦'; position: absolute; left: 50%; top: 47%;
+    transform: translate(-50%, -50%);
+    font-size: 340px; color: rgba(216,178,90,.07);
+    pointer-events: none;
+  }
+  .bar {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: min(1060px, 94vw);
+    display: flex; align-items: center; gap: 18px;
+    z-index: 5;
+  }
+  #opp-bar { top: 26px; }
+  #you-bar { bottom: 196px; }
+  .portrait {
+    width: 58px; height: 58px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 30px;
+    background: radial-gradient(circle at 35% 30%, #3d6b52, #173528 70%);
+    border: 2px solid #d8b25a;
+    box-shadow: 0 4px 14px rgba(0,0,0,.5);
+    flex: none;
+  }
+  .who { min-width: 168px; }
+  .who .name { font-size: 21px; letter-spacing: .04em; color: #ffe9b0; }
+  .who .sub { font-size: 13px; font-style: italic; color: #b9cdbd; }
+  .life-wrap { flex: 1; }
+  .life-track {
+    height: 20px; border-radius: 10px; overflow: hidden;
+    background: rgba(0,0,0,.55);
+    border: 1px solid rgba(216,178,90,.55);
+    position: relative;
+  }
+  .life-fill {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #b33a2b, #e0653a 55%, #f0a13c);
+    transition: width .55s ease;
+  }
+  .life-fill.you { background: linear-gradient(90deg, #2e7d5b, #43b581 55%, #8fd14f); }
+  .life-text {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 13px; font-weight: bold; letter-spacing: .08em;
+    color: #fff8e6; text-shadow: 0 1px 3px #000;
+  }
+  .stat {
+    text-align: center; min-width: 74px;
+    background: rgba(0,0,0,.38);
+    border: 1px solid rgba(216,178,90,.4);
+    border-radius: 12px; padding: 5px 10px 6px;
+  }
+  .stat .v { font-size: 21px; color: #ffe9b0; line-height: 1.05; }
+  .stat .k { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #a9bfae; }
+  #opp-hand {
+    position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; z-index: 4;
+  }
+  .back {
+    width: 62px; height: 88px; border-radius: 9px;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(255,233,176,.9) 0 7px, transparent 8px),
+      repeating-linear-gradient(45deg, #274b63 0 8px, #1d3a4f 8px 16px);
+    border: 2px solid #d8b25a;
+    box-shadow: 0 5px 12px rgba(0,0,0,.5);
+    display: grid; place-items: center;
+    color: #ffe9b0; font-size: 22px;
+    transition: transform .3s ease, opacity .3s ease;
+  }
+  #center {
+    position: absolute; left: 50%; top: 47%;
+    transform: translate(-50%, -50%);
+    display: flex; align-items: center; gap: 34px;
+    z-index: 4;
+  }
+  .slot {
+    width: 132px; height: 186px; border-radius: 14px;
+    border: 2px dashed rgba(216,178,90,.35);
+    display: grid; place-items: center;
+    color: rgba(243,233,210,.5); font-style: italic; font-size: 14px;
+    text-align: center; padding: 10px;
+  }
+  #vs {
+    font-size: 30px; font-style: italic; color: #d8b25a;
+    text-shadow: 0 2px 10px rgba(0,0,0,.7);
+  }
+  #banner {
+    position: absolute; left: 50%; top: 31%;
+    transform: translate(-50%, -50%) scale(.9);
+    font-size: 44px; letter-spacing: .06em; color: #ffe9b0;
+    text-shadow: 0 3px 18px rgba(0,0,0,.85);
+    opacity: 0; pointer-events: none; z-index: 9;
+    transition: opacity .25s ease, transform .25s ease;
+    white-space: nowrap;
+  }
+  #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #log {
+    position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
+    width: 218px; z-index: 5;
+    background: rgba(4, 14, 10, .62);
+    border: 1px solid rgba(216,178,90,.35);
+    border-radius: 14px; padding: 12px 14px;
+    font-size: 13.5px; line-height: 1.5; color: #d9e4d2;
+  }
+  #log h3 {
+    font-size: 11px; letter-spacing: .22em; text-transform: uppercase;
+    color: #d8b25a; margin-bottom: 6px; font-weight: normal;
+  }
+  #log div { opacity: .92; }
+  #log div:first-of-type { color: #ffe9b0; }
+  #hand {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px; z-index: 6;
+    padding: 0 12px;
+  }
+  .card {
+    width: 132px; height: 186px; border-radius: 14px;
+    background: linear-gradient(165deg, #fdf6e0, #f0dfb2 70%, #e2cb92);
+    color: #2c2113;
+    border: 2px solid #8a6a2f;
+    box-shadow: 0 8px 20px rgba(0,0,0,.55);
+    padding: 9px 10px;
+    display: flex; flex-direction: column;
+    cursor: pointer; position: relative;
+    transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+  }
+  .card:hover, .card.selected { transform: translateY(-22px) scale(1.05); z-index: 3; }
+  .card.playable { box-shadow: 0 8px 20px rgba(0,0,0,.55), 0 0 0 2px rgba(255,215,110,.85), 0 0 22px rgba(255,196,64,.55); }
+  .card.dim { filter: grayscale(.55) brightness(.72); cursor: not-allowed; }
+  .card .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .card .cost {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9a8, #d99413 72%);
+    border: 2px solid #8a5a08; color: #4a2f00;
+    display: grid; place-items: center;
+    font-size: 17px; font-weight: bold;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  }
+  .card .suit { font-size: 21px; line-height: 1; padding-top: 3px; }
+  .card .art {
+    height: 62px; border-radius: 9px; margin: 6px 0 7px;
+    display: grid; place-items: center;
+    font-size: 40px; color: rgba(255,248,230,.95);
+    text-shadow: 0 2px 8px rgba(0,0,0,.45);
+    border: 1px solid rgba(90,64,20,.5);
+  }
+  .suit-ember .art { background: radial-gradient(circle at 50% 78%, #ffb03a, #c73e1d 58%, #6e1a10); }
+  .suit-tide .art { background: radial-gradient(circle at 50% 22%, #7fd4e8, #2477a8 58%, #123c5e); }
+  .suit-leaf .art { background: radial-gradient(circle at 50% 30%, #a8dd7a, #3f8f4f 58%, #1d4d2a); }
+  .suit-star .art { background: radial-gradient(circle at 50% 34%, #c9a7eb, #6b4fa1 58%, #2e1e52); }
+  .suit-ember .suit { color: #c73e1d; } .suit-tide .suit { color: #2477a8; }
+  .suit-leaf .suit { color: #3f8f4f; } .suit-star .suit { color: #6b4fa1; }
+  .card .cname { font-size: 15.5px; font-weight: bold; line-height: 1.12; min-height: 35px; }
+  .card .ctext { font-size: 12.5px; line-height: 1.32; color: #4c3a1e; }
+  .card .key {
+    position: absolute; right: 7px; bottom: 5px;
+    font-size: 11px; color: #8a6a2f; font-style: italic;
+  }
+  .card.mini { cursor: default; }
+  .card.mini:hover { transform: none; }
+  @keyframes slam {
+    0% { transform: translateY(-46px) scale(1.22) rotate(-3deg); opacity: 0; }
+    60% { transform: translateY(4px) scale(.97) rotate(1deg); opacity: 1; }
+    100% { transform: none; opacity: 1; }
+  }
+  .slam { animation: slam .38s ease both; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); } 55% { transform: translateX(6px); } 80% { transform: translateX(-3px); }
+  }
+  .shake { animation: shake .34s ease; }
+  .float-num {
+    position: absolute; z-index: 10; pointer-events: none;
+    font-size: 34px; font-weight: bold;
+    text-shadow: 0 2px 8px rgba(0,0,0,.8);
+    animation: floatUp 1.05s ease-out both;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translateY(12px) scale(.8); }
+    18% { opacity: 1; transform: translateY(0) scale(1.12); }
+    100% { opacity: 0; transform: translateY(-56px) scale(1); }
+  }
+  #controls {
+    position: absolute; right: 34px; bottom: 34px; z-index: 7;
+    display: flex; flex-direction: column; gap: 10px; align-items: stretch;
+  }
+  button {
+    font-family: inherit; cursor: pointer;
+    background: linear-gradient(180deg, #e8c468, #b98a2e);
+    color: #33240a; border: 2px solid #7d5c17;
+    border-radius: 13px; padding: 13px 26px;
+    font-size: 18px; letter-spacing: .04em;
+    box-shadow: 0 6px 16px rgba(0,0,0,.5);
+    transition: filter .15s ease, transform .15s ease;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+  button:disabled { filter: grayscale(.7) brightness(.65); cursor: not-allowed; }
+  button.ghost {
+    background: rgba(0,0,0,.4); color: #f3e9d2;
+    border-color: rgba(216,178,90,.55); font-size: 14px; padding: 9px 18px;
+  }
+  #hint {
+    position: absolute; left: 34px; bottom: 30px; z-index: 5;
+    font-size: 13px; line-height: 1.65; color: #b9cdbd; font-style: italic;
+    max-width: 230px;
+  }
+  #hint b { color: #ffe9b0; font-style: normal; }
+  .screen {
+    position: absolute; inset: 0; z-index: 20;
+    display: none; place-items: center;
+    background: radial-gradient(ellipse at 50% 42%, rgba(10,32,22,.82), rgba(3,10,7,.94) 78%);
+    text-align: center; padding: 30px;
+  }
+  .screen.show { display: grid; }
+  .screen .panel { max-width: 760px; }
+  .screen h1 {
+    font-size: 76px; letter-spacing: .1em; color: #ffe9b0;
+    text-shadow: 0 4px 30px rgba(255,180,60,.35), 0 2px 8px #000;
+    font-weight: normal;
+  }
+  .screen h2 { font-size: 30px; font-weight: normal; color: #ffe9b0; letter-spacing: .05em; }
+  .screen .tag { font-size: 19px; font-style: italic; color: #cfe0cb; margin: 14px 0 22px; line-height: 1.55; }
+  .screen .rules {
+    text-align: left; margin: 0 auto 26px; max-width: 620px;
+    font-size: 16px; line-height: 1.75; color: #e6ecd8;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(216,178,90,.4);
+    border-radius: 16px; padding: 18px 26px;
+  }
+  .screen .rules b { color: #ffe9b0; }
+  .diff-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
+  .diff-row button.sel { outline: 3px solid #ffe9b0; filter: brightness(1.12); }
+  .big-bell { font-size: 54px; color: #d8b25a; text-shadow: 0 3px 18px rgba(255,180,60,.5); }
+  .stats-row { display: flex; gap: 14px; justify-content: center; margin: 20px 0 28px; }
+  @media (max-width: 1100px) { #log, #hint { display: none; } }
+</style>
+</head>
+<body>
+<div id="table">
+  <div class="bar" id="opp-bar">
+    <div class="portrait" id="opp-face">♟</div>
+    <div class="who"><div class="name" id="opp-name">The Keeper</div><div class="sub">rings the ninth bell last</div></div>
+    <div class="life-wrap"><div class="life-track"><div class="life-fill" id="opp-life"></div><div class="life-text" id="opp-life-text"></div></div></div>
+    <div class="stat"><div class="v" id="opp-shield">0</div><div class="k">Shield</div></div>
+    <div class="stat"><div class="v" id="opp-deck">0</div><div class="k">Deck</div></div>
+  </div>
+  <div id="opp-hand"></div>
+
+  <div id="center">
+    <div class="slot" id="slot-you">your card<br>lands here</div>
+    <div id="vs">vs</div>
+    <div class="slot" id="slot-opp">the Keeper<br>answers here</div>
+  </div>
+  <div id="banner"></div>
+  <div id="log"><h3>The duel so far</h3><div id="log-lines"></div></div>
+
+  <div class="bar" id="you-bar">
+    <div class="portrait">✦</div>
+    <div class="who"><div class="name">You, the Challenger</div><div class="sub" id="resonance">no resonance yet</div></div>
+    <div class="life-wrap"><div class="life-track"><div class="life-fill you" id="you-life"></div><div class="life-text" id="you-life-text"></div></div></div>
+    <div class="stat"><div class="v" id="you-shield">0</div><div class="k">Shield</div></div>
+    <div class="stat"><div class="v" id="you-oil">3</div><div class="k">Lamp oil</div></div>
+    <div class="stat"><div class="v" id="round-num">1</div><div class="k">Round</div></div>
+  </div>
+
+  <div id="hint">
+    <b>Click</b> a glowing card, or press <b>1–7</b>.<br>
+    Same suit twice in a turn = <b>Resonance</b> (+2).<br>
+    <b>D</b> + number discards for +1 oil (once a turn).<br>
+    <b>Enter</b> ends turn · <b>M</b> mute · <b>R</b> restart
+  </div>
+  <div id="hand"></div>
+  <div id="controls">
+    <button id="end-turn">End turn ⏎</button>
+    <button class="ghost" id="mute-btn">Sound: on (M)</button>
+  </div>
+
+  <div class="screen" id="title-screen">
+    <div class="panel">
+      <div class="big-bell">✦ ♜ ✦</div>
+      <h1>NINE BELLS</h1>
+      <p class="tag">A card duel against the Keeper of the tower.<br>Ring him down to silence before he rings you.</p>
+      <div class="rules">
+        <b>Play cards</b> with lamp oil — you refill every round, and the lamp grows.<br>
+        <b>Ember</b> burns, <b>Tide</b> mends, <b>Leaf</b> shields, <b>Star</b> schemes.<br>
+        Two cards of one suit in a turn strike a <b>Resonance</b>: +2 to the second.<br>
+        Shield soaks damage first. Discard once a turn for +1 oil when a hand runs dry.
+      </div>
+      <div class="diff-row" id="diff-row">
+        <button class="ghost" data-diff="0">Apprentice</button>
+        <button class="ghost sel" data-diff="1">Keeper</button>
+        <button class="ghost" data-diff="2">Grand Keeper</button>
+      </div>
+      <button id="start-btn">Ring the first bell</button>
+    </div>
+  </div>
+
+  <div class="screen" id="end-screen">
+    <div class="panel">
+      <div class="big-bell" id="end-glyph">✦</div>
+      <h1 id="end-title">SILENCE</h1>
+      <p class="tag" id="end-tag"></p>
+      <div class="stats-row">
+        <div class="stat"><div class="v" id="end-rounds">0</div><div class="k">Rounds</div></div>
+        <div class="stat"><div class="v" id="end-damage">0</div><div class="k">Damage dealt</div></div>
+        <div class="stat"><div class="v" id="end-cards">0</div><div class="k">Cards played</div></div>
+        <div class="stat"><div class="v" id="end-res">0</div><div class="k">Resonances</div></div>
+      </div>
+      <button id="again-btn">Duel again</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
